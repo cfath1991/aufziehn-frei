@@ -67,7 +67,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const { latitude, longitude, accuracy } = position.coords;
 
         currentDDString = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-        const dmsString = `${toDMS(latitude, true)}  ${toDMS(longitude, false)}`;
+        const dmsString = `${toDMS(latitude, true)}\n${toDMS(longitude, false)}`;
 
         ddCoordsEl.textContent = currentDDString;
         dmsCoordsEl.textContent = dmsString;
