@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPS Standort</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --error-bg: rgba(239, 68, 68, 0.12);
+      --error-text: #fca5a5;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.35);
+      transition: border-color 0.25s ease;
+    }
+
+    .card.is-loading {
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background-color: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      transition: all 0.2s ease;
+    }
+
+    .card.is-loading .status-badge {
+      color: var(--accent);
+      border-color: rgba(56, 189, 248, 0.4);
+      background-color: rgba(56, 189, 248, 0.1);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #22c55e;
+      flex-shrink: 0;
+    }
+
+    .card.is-loading .pulse-dot {
+      background-color: var(--accent);
+      animation: radarPulse 1.2s infinite ease-in-out;
+    }
+
+    .card.has-error .pulse-dot {
+      background-color: #ef4444;
+      animation: none;
+    }
+
+    /* Prominent Loading Banner */
+    .loading-banner {
+      display: none;
+      align-items: center;
+      gap: 0.85rem;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .card.is-loading .loading-banner {
+      display: flex;
+    }
+
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 2.5px solid rgba(56, 189, 248, 0.25);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    .loading-text-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .loading-text-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+
+    .error {
+      display: none;
+      background-color: var(--error-bg);
+      color: var(--error-text);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 10px;
+      padding: 0.75rem;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+      line-height: 1.4;
+    }
+
+    .error.visible {
+      display: block;
+    }
+
+    .data-box {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.05rem;
+      font-weight: 600;
+      word-break: break-all;
+      min-height: 1.4em;
+    }
+
+    .sub-value {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+      min-height: 1.2em;
+    }
+
+    /* Skeleton shimmer while loading */
+    .skeleton {
+      display: none;
+      height: 1.25rem;
+      border-radius: 6px;
+      background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite linear;
+    }
+
+    .skeleton.short {
+      width: 55%;
+      height: 0.9rem;
+      margin-top: 0.4rem;
+    }
+
+    .card.is-loading .value,
+    .card.is-loading .sub-value {
+      display: none;
+    }
+
+    .card.is-loading .skeleton {
+      display: block;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+      margin-top: 1.25rem;
+    }
+
+    button,
+    a.btn {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 0.7rem 0.9rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: #0f172a;
+      grid-column: span 2;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-spinner {
+      display: none;
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(15, 23, 42, 0.25);
+      border-top-color: #0f172a;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    .card.is-loading .btn-spinner {
+      display: inline-block;
+    }
+
+    .btn-secondary {
+      background-color: #334155;
+      color: var(--text);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: #475569;
+    }
+
+    a.btn.disabled {
+      pointer-events: none;
+      opacity: 0.45;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    @keyframes radarPulse {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7);
+      }
+      50% {
+        transform: scale(1.2);
+        box-shadow: 0 0 0 6px rgba(56, 189, 248, 0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="card" class="card is-loading">
+    <div class="header">
+      <h1>GPS-Koordinaten</h1>
+      <span class="status-badge">
+        <span class="pulse-dot"></span>
+        <span id="status">Ortung läuft…</span>
+      </span>
+    </div>
+
+    <div class="loading-banner" role="status" aria-live="polite">
+      <div class="spinner"></div>
+      <div>
+        <div class="loading-text-title">GPS-Signal wird ermittelt…</div>
+        <div class="loading-text-sub">Bitte Standortfreigabe erlauben und kurz warten.</div>
+      </div>
+    </div>
+
+    <div id="errorBox" class="error" role="alert"></div>
+
+    <div class="data-box">
+      <div class="label">Dezimalgrad (DD)</div>
+      <div class="skeleton"></div>
+      <div class="skeleton short"></div>
+      <div id="ddCoords" class="value">—</div>
+      <div id="accuracy" class="sub-value">Genauigkeit: —</div>
+    </div>
+
+    <div class="data-box">
+      <div class="label">Grad, Minuten, Sekunden (DMS)</div>
+      <div class="skeleton"></div>
+      <div id="dmsCoords" class="value">—</div>
+    </div>
+
+    <div class="actions">
+      <button id="refreshBtn" class="btn-primary" type="button" disabled>
+        <span class="btn-spinner"></span>
+        <span id="refreshBtnText">Suche GPS…</span>
+      </button>
+      <button id="copyBtn" class="btn-secondary" type="button" disabled>Kopieren</button>
+      <a id="mapsLink" class="btn btn-secondary disabled" href="#" target="_blank" rel="noopener noreferrer">Google Maps</a>
+    </div>
+  </main>
+
+  <script src="myLocation.js" defer></script>
+</body>
+</html>
